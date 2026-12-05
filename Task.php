@@ -87,6 +87,8 @@ class Task {
      **/
     protected $lockName = "";
 
+    protected $retries = 0;
+
     // {{{ constructor
     private function __construct($pdo) {
         $this->pdo = $pdo;

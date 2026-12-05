@@ -1,4 +1,5 @@
 <?php
+
 /**
  * @file    framework/task/task_runner.php
  *
@@ -77,10 +78,14 @@ class TaskRunner
      * @brief basePath
      **/
     public $basePath = "";
+
+    protected $task = null;
+    protected $abnormal_exit = false;
     // }}}
 
     // {{{ constructor
-    public function __construct(\Depage\Db\Pdo $pdo) {
+    public function __construct(\Depage\Db\Pdo $pdo)
+    {
         $this->pdo = $pdo;
         $this->selfPath = realpath($_SERVER['SCRIPT_NAME']);
 
@@ -99,19 +104,19 @@ class TaskRunner
         // run task if called from cli
         if (php_sapi_name() == 'cli') {
             // test getopt without "standard"-options
-            $opt = getopt("h", array(
+            $opt = getopt("h", [
                 "watch",
                 "task-id:",
                 "dp-path:",
                 "conf-url:",
-            ));
+            ]);
             $this->baseUrl = $opt['conf-url'];
             $this->basePath = realpath($opt['dp-path']);
 
             if (isset($opt['watch'])) {
                 echo("watching for new tasks\n");
                 $this->watch();
-            } else if (isset($opt['task-id'])) {
+            } elseif (isset($opt['task-id'])) {
                 $this->runNow($opt['task-id'], true);
             } else {
                 $this->help();
@@ -125,17 +130,18 @@ class TaskRunner
     }
     // }}}
     // {{{ runNow
-    public function runNow($taskId, $lowPriority = true) {
+    public function runNow($taskId, $lowPriority = true)
+    {
         $this->lowPriority = $lowPriority;
-        $this->task = Task::load($this->pdo, (int)$taskId);
+        $this->task = Task::load($this->pdo, (int) $taskId);
         $this->abnormal_exit = true;
-        register_shutdown_function(array($this, "_atShutdown"));
+        register_shutdown_function([$this, "_atShutdown"]);
 
         if (!$this->task) {
             $this->log("task with id {$taskId} does not exist");
-        } else if ($this->task->status == "failed") {
+        } elseif ($this->task->status == "failed") {
             $this->log("task {$this->task->taskName} failed");
-        } else if ($this->task->lock()) {
+        } elseif ($this->task->lock()) {
             try {
                 $this->log("starting task {$taskId} ({$this->task->taskName})");
 
@@ -175,15 +181,16 @@ class TaskRunner
     }
     // }}}
     // {{{ run
-    public function run($taskId, $lowPriority = true) {
+    public function run($taskId, $lowPriority = true)
+    {
         $this->lowPriority = $lowPriority;
-        $this->task = Task::load($this->pdo, (int)$taskId);
+        $this->task = Task::load($this->pdo, (int) $taskId);
 
         if ($this->task->status != "failed" && $this->task->lock()) {
             $this->task->begin();
             $this->abnormal_exit = true;
 
-            register_shutdown_function(array($this, "_atShutdown"));
+            register_shutdown_function([$this, "_atShutdown"]);
         }
     }
     // }}}
@@ -201,13 +208,13 @@ class TaskRunner
             // @todo handle notifications with mail delivery
 
             // @todo add a maximum number of concurrently running tasks
-            foreach($tasks as $task) {
+            foreach ($tasks as $task) {
                 if ($task->status === null) {
-                    $args = array(
+                    $args = [
                         "dp-path" => $this->basePath,
                         "conf-url" => $this->baseUrl,
                         "task-id" => $task->taskId,
-                    );
+                    ];
 
                     if (!$task->isRunning()) {
                         echo($task->taskName . "\n");
@@ -265,16 +272,17 @@ class TaskRunner
     // }}}
 
     // {{{ _atShutdown
-    public function _atShutdown() {
+    public function _atShutdown()
+    {
         if ($this->abnormal_exit) {
             // release last held lock, so that new task can grab it
             $this->task->unlock();
 
-            $args = array(
+            $args = [
                 "dp-path" => $this->basePath,
                 "conf-url" => $this->baseUrl,
                 "task-id" => $this->task->taskId,
-            );
+            ];
 
             if (!$this->task->isRunning()) {
                 $this->executeInBackground($this->basePath, $this->selfPath, $args, $this->lowPriority);
@@ -298,7 +306,8 @@ class TaskRunner
     * @param    $args (string)
     * @param    $start_low_priority (bool)
     */
-    private function executeInBackground($path, $script, $args = array(), $start_low_priority = false) {
+    private function executeInBackground($path, $script, $args = [], $start_low_priority = false)
+    {
         $path_phpcli = $this->getPhpExecutable();
 
         if ($path_phpcli && is_executable($path_phpcli)) {
@@ -334,7 +343,7 @@ class TaskRunner
                 }
                 chdir($oldPath);
             }
-        // should only be called if original request was not by cli
+            // should only be called if original request was not by cli
         } else {
             // call script through http
             $host = $_SERVER['HTTP_HOST'];
@@ -361,9 +370,8 @@ class TaskRunner
                 curl_setopt($fp, CURLOPT_RETURNTRANSFER, true);
 
                 curl_exec($fp);
-                curl_close($fp);
-            // TODO: does not work:
-            } else if (is_callable('fsockopen')) {
+                // TODO: does not work:
+            } elseif (is_callable('fsockopen')) {
                 // call script though fsockopen-interface
                 $urlinfo = parse_url($url);
 
@@ -378,14 +386,14 @@ class TaskRunner
                 $header .= "Content-Type: application/x-www-form-urlencoded\r\n";
                 $header .= "Content-Length: 0\r\n\r\n";
 
-                $fp = fsockopen ($urlinfo['host'], $urlinfo['port'], $errno, $errstr, 30);
+                $fp = fsockopen($urlinfo['host'], $urlinfo['port'], $errno, $errstr, 30);
                 if ($fp) {
-                    fputs ($fp, $header);
+                    fputs($fp, $header);
                     fclose($fp);
                 } else {
                     $this->log("could not execute '$script' by '$url'\n$errorno - $errstr");
                 }
-            // TODO: probably cannot work at all:
+                // TODO: probably cannot work at all:
             } else {
                 // call script through fopen -> this is ugly because it's blocking until
                 // called script is finished or parent script has timed out
@@ -402,10 +410,14 @@ class TaskRunner
     }
     // }}}
     // {{{ getPhpExecutable()
-    private function getPhpExecutable() {
+    private function getPhpExecutable()
+    {
         // only some shells set this variable
         if (isset($_SERVER["_"])) {
             $exe = $_SERVER["_"];
+        }
+        if (php_sapi_name() === 'cli') {
+            $exe = \PHP_BINARY;
         }
         if (empty($exe) || strpos($exe, "php") === false) {
             $exe = $this->getPhpExecutableFromPath();
@@ -416,15 +428,33 @@ class TaskRunner
     // }}}
     // {{{ getPhpExecutableFromPath()
     // see http://stackoverflow.com/questions/3889486/how-to-get-the-path-of-the-php-bin-from-php/3889630#3889630
-    private function getPhpExecutableFromPath() {
+    private function getPhpExecutableFromPath(): string|false
+    {
         $paths = explode(PATH_SEPARATOR, getenv('PATH'));
+
+        // make sure to call the same php version, even if there are multiple versions installed
+        $versionTests = [
+            // debian based linux distributions
+            "php" . PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION,
+
+            // macports on mac os x / redhat, cent os, fedora
+            "php" . PHP_MAJOR_VERSION . PHP_MINOR_VERSION,
+
+            // some hosting providers
+            "php" . PHP_MAJOR_VERSION,
+
+            // fallback to just the default "php" executable, which may be the same version or not
+            "php",
+        ];
         foreach ($paths as $path) {
-            $php_executable = $path . DIRECTORY_SEPARATOR . "php" . (isset($_SERVER["WINDIR"]) ? ".exe" : "");
-            if (file_exists($php_executable) && is_file($php_executable)) {
-                return $php_executable;
+            foreach ($versionTests as $versionTest) {
+                $php_executable = $path . DIRECTORY_SEPARATOR . $versionTest . (isset($_SERVER["WINDIR"]) ? ".exe" : "");
+                if (file_exists($php_executable) && is_file($php_executable) && is_executable($php_executable)) {
+                    return $php_executable;
+                }
             }
         }
-        return FALSE; // not found
+        return false; // not found
     }
     // }}}
 }
