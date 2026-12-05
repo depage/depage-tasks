@@ -103,15 +103,11 @@ class TaskRunner
     {
         // run task if called from cli
         if (php_sapi_name() == 'cli') {
-            // test getopt without "standard"-options
-            $opt = getopt("h", [
-                "watch",
-                "task-id:",
-                "dp-path:",
-                "conf-url:",
-            ]);
-            $this->baseUrl = $opt['conf-url'];
-            $this->basePath = realpath($opt['dp-path']);
+            // getopt() stops at a literal "--" separator in argv and reads the
+            // command line at startup, so the options are parsed manually here
+            $opt = $this->parseArgv();
+            $this->baseUrl = $opt['conf-url'] ?? "";
+            $this->basePath = isset($opt['dp-path']) ? realpath($opt['dp-path']) : false;
 
             if (isset($opt['watch'])) {
                 echo("watching for new tasks\n");
@@ -127,6 +123,75 @@ class TaskRunner
 
             // @todo implement
         }
+    }
+    // }}}
+    // {{{ parseArgv()
+    /**
+     * @brief parseArgv
+     *
+     * parses the cli options of the given argv, tolerating a leading
+     * "--" separator. both "--opt value" and "--opt=value" are supported.
+     *
+     * @param array $argv argv to parse, defaults to $_SERVER['argv']
+     * @return array named options
+     **/
+    protected function parseArgv($argv = null)
+    {
+        $argv = $argv ?: $_SERVER['argv'];
+        array_shift($argv);
+
+        // getopt-style "--" separator
+        $separator = array_search("--", $argv);
+        if ($separator !== false) {
+            array_splice($argv, $separator, 1);
+        }
+
+        $named = [];
+        for ($i = 0, $j = count($argv); $i < $j; $i++) {
+            $arg = $argv[$i];
+
+            if (substr($arg, 0, 2) == '--') {
+                $pos = strpos($arg, '=');
+                if ($pos !== false) {
+                    $named[substr($arg, 2, $pos - 2)] = substr($arg, $pos + 1);
+                } else {
+                    $k = substr($arg, 2);
+
+                    if ($i + 1 < $j && $argv[$i + 1][0] !== '-') {
+                        $named[$k] = $argv[$i + 1];
+                        $i++;
+                    } else {
+                        $named[$k] = true;
+                    }
+                }
+            } else if (substr($arg, 0, 1) == '-') {
+                foreach (str_split(substr($arg, 1)) as $k) {
+                    $named[$k] = true;
+                }
+            }
+        }
+
+        return $named;
+    }
+    // }}}
+    // {{{ help()
+    /**
+     * @brief help
+     *
+     * prints the cli help for the task runner
+     *
+     * @return void
+     **/
+    protected function help()
+    {
+        echo("Usage: " . ($_SERVER['argv'][0] ?? "TaskRunner.php") . " <option>\n");
+        echo("\n");
+        echo("PARAMETERS:\n");
+        echo("--watch            watch for new tasks and start them in the background\n");
+        echo("--task-id <id>     run the task with the given id\n");
+        echo("--dp-path <path>   path to the root directory of the current depage installation\n");
+        echo("--conf-url <url>   url which is used to select current configuration\n");
+        echo("-h, --help         show this help\n");
     }
     // }}}
     // {{{ runNow

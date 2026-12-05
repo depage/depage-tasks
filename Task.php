@@ -222,7 +222,7 @@ class Task {
      **/
     public static function updateSchema($pdo)
     {
-        $schema = new \Depage\DB\Schema($pdo);
+        $schema = new \Depage\Db\Schema($pdo);
 
         $schema->setReplace(
             function ($tableName) use ($pdo) {
@@ -534,8 +534,8 @@ class Task {
         // {{{ get progress
         $query = $this->pdo->prepare(
             "SELECT
-                (SELECT COUNT(*) FROM {$this->tableSubtasks} WHERE task_id = :taskId1) AS num,
-                (SELECT COUNT(*) FROM {$this->tableSubtasks} WHERE task_id = :taskId2 AND status = 'done') AS done"
+                (SELECT COUNT(*) FROM {$this->tableSubtasks} WHERE taskId = :taskId1) AS num,
+                (SELECT COUNT(*) FROM {$this->tableSubtasks} WHERE taskId = :taskId2 AND status = 'done') AS done"
         );
         $query->execute(array(
             "taskId1" => $this->taskId,
@@ -576,7 +576,7 @@ class Task {
             "SELECT name, status
             FROM {$this->tableSubtasks}
             WHERE
-                task_id = :taskId AND
+                taskId = :taskId AND
                 (status IS NULL OR status != 'done')
             ORDER BY id ASC
             LIMIT 1"
