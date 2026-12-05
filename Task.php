@@ -508,8 +508,8 @@ class Task {
                 throw new \Exception ("malformed task array");
             }
 
-            if (isset($tasks[$task["dependsOn"]])) {
-                $dependsOn = $tasks[$task["dependsOn"]]["id"];
+            if (isset($task['dependsOn']) && isset($tasks[$task['dependsOn']])) {
+                $dependsOn = $tasks[$task['dependsOn']]['id'];
             } else {
                 $dependsOn = NULL;
             }

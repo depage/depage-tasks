@@ -219,6 +219,64 @@ class TaskDatabaseTest extends TestCase
         $this->assertNotEmpty($id);
     }
     // }}}
+    // {{{ testAddSubtasks()
+    /**
+     * @brief testAddSubtasks
+     *
+     * addSubtasks() takes an array of subtasks. "dependsOn" names another
+     * subtask of the same array by index, and a subtask without it must not
+     * raise a warning.
+     *
+     * @return  void
+     */
+    public function testAddSubtasks()
+    {
+        $task = $this->createTask('add subtasks');
+
+        $task->addSubtasks([
+            ['name' => 'first', 'php' => 'return 1;'],
+            ['name' => 'second', 'php' => 'return 2;', 'dependsOn' => 0],
+        ]);
+
+        $progress = $task->getProgress();
+
+        $this->assertEquals(0, $progress->percent, 'two open subtasks');
+    }
+    // }}}
+    // {{{ testAddSubtasksWithoutDependsOn()
+    /**
+     * @brief testAddSubtasksWithoutDependsOn
+     *
+     * "dependsOn" is optional. addSubtasks() read it unguarded, which raised
+     * "Undefined array key" for every subtask that left it out.
+     *
+     * @return  void
+     */
+    public function testAddSubtasksWithoutDependsOn()
+    {
+        $task = $this->createTask('add subtasks without dependsOn');
+
+        $warnings = [];
+        set_error_handler(function ($no, $str) use (&$warnings) {
+            $warnings[] = $str;
+
+            return true;
+        });
+
+        try {
+            $task->addSubtasks([
+                ['name' => 'first', 'php' => 'return 1;'],
+                ['name' => 'second', 'php' => 'return 2;'],
+            ]);
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertSame([], $warnings, 'a subtask without dependsOn must not warn');
+
+        $this->assertEquals(0, $task->getProgress()->percent);
+    }
+    // }}}
     // {{{ testGetProgress()
     public function testGetProgress()
     {
