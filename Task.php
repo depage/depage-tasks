@@ -167,7 +167,10 @@ class Task {
     // }}}
     // {{{ loadOrCreate()
     static public function loadOrCreate($pdo, $taskName, $projectName = "") {
-        list($task) = self::loadByName($pdo, $taskName, "status IS NULL OR status != 'failed'");
+        // loadByName() returns false when there is no match, so the result
+        // cannot be destructured directly
+        $tasks = self::loadByName($pdo, $taskName, "status IS NULL OR status != 'failed'");
+        $task = is_array($tasks) ? $tasks[0] : false;
 
         if (!$task) {
             $task = self::create($pdo, $taskName, $projectName);

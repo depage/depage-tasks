@@ -165,11 +165,16 @@ class TaskRunner
 
                 $this->sendNotification("Task finished", "'{$this->task->taskName}' has finished successfully");
             } catch (\Exception $e) {
-                $this->task->setSubtaskStatus($subtask, $e->getMessage());
-                $this->task->setTaskStatus("failed");
-                $this->log("ERROR: " . $e->getMessage());
+                // retry first, only fail the task once the subtask ran out of retries
+                if ($this->task->retrySubtask($subtask)) {
+                    $this->log("RETRYING AFTER ERROR: " . $e->getMessage());
+                } else {
+                    $this->task->setSubtaskError($subtask, $e->getMessage());
+                    $this->task->setTaskStatus("failed");
+                    $this->log("ERROR: " . $e->getMessage());
 
-                $this->sendNotification("Task failed", "'{$this->task->taskName}' failed with " . $e->getMessage());
+                    $this->sendNotification("Task failed", "'{$this->task->taskName}' failed with " . $e->getMessage());
+                }
             }
 
             $this->task->unlock();
@@ -247,6 +252,11 @@ class TaskRunner
     /**
      * @brief sendNotification
      *
+     * notifies the users about a task. Which users get notified is decided
+     * by canNotifyUser(), so an application can restrict the notification
+     * to the users that are allowed to act on the task without this class
+     * knowing anything about projects or permissions.
+     *
      * @param mixed $
      * @return void
      **/
@@ -259,6 +269,10 @@ class TaskRunner
                 $tag .= ".project." . $this->task->projectName;
             }
             foreach ($activeUsers as $user) {
+                if (!$this->canNotifyUser($user)) {
+                    continue;
+                }
+
                 $newN = new \Depage\Notifications\Notification($this->pdo);
                 $newN->setData([
                     'sid' => $user->sid,
@@ -268,6 +282,23 @@ class TaskRunner
                 ])->save();
             }
         }
+    }
+    // }}}
+    // {{{ canNotifyUser()
+    /**
+     * @brief canNotifyUser
+     *
+     * whether the given user should be notified about the running task. The
+     * default notifies every active user; applications override this to
+     * restrict the notification, for example to the users that may edit the
+     * project the task belongs to.
+     *
+     * @param \Depage\Auth\User $user user to check
+     * @return bool
+     **/
+    protected function canNotifyUser($user): bool
+    {
+        return true;
     }
     // }}}
 

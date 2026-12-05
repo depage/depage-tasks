@@ -11,10 +11,16 @@
         "queue"
     ],
     "require": {
-        "depage/db": "dev-master",
-        "depage/router": "dev-master",
-        "depage/notifications": "dev-master",
-        "php": " >= 8.2"
+        "php": ">=8.2",
+        "depage/db": "dev-master"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^12.5"
+    },
+    "suggest": {
+        "depage/auth": "Needed by TaskRunner to notify the active users when a task finishes",
+        "depage/notifications": "Needed by TaskRunner to notify the active users when a task finishes",
+        "depage/router": "Needed to resolve the base url from which background tasks are started"
     },
     "autoload": {
         "psr-4": { "Depage\\Tasks\\": "" }
