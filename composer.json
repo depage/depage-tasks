@@ -19,7 +19,7 @@
     "require": {
         "ext-mbstring": "*",
         "php": ">=8.3",
-        "depage/db": "dev-master"
+        "depage/db": "dev-main"
     },
     "require-dev": {
         "php-cs-fixer/shim": "^3.86",
