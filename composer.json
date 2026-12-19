@@ -1,7 +1,6 @@
 {
     "name": "depage/tasks",
     "description": "depage-tasks is a background taskrunner/queue for php tasks",
-    "version": "1.6.0",
     "type": "library",
     "keywords": [
         "task",
@@ -19,7 +18,7 @@
     "require": {
         "ext-mbstring": "*",
         "php": ">=8.3",
-        "depage/db": "dev-main"
+        "depage/db": "^2.0"
     },
     "require-dev": {
         "php-cs-fixer/shim": "^3.86",
